@@ -501,6 +501,58 @@ namespace SegmentUI.Tests
                 view.Select("nested", false); Assert.That(child.CurrentPageId, Is.EqualTo("middle"));
             }
         }
+        [UnityTest] public IEnumerator NestedAutoFoldDuringVerticalDragInLtr()
+        {
+            yield return ExerciseNestedResize(false);
+        }
+
+        [UnityTest] public IEnumerator NestedAutoFoldDuringVerticalDragInRtl()
+        {
+            yield return ExerciseNestedResize(true);
+        }
+
+        IEnumerator ExerciseNestedResize(bool rtl)
+        {
+            var sample = demo.GetComponent<SegmentUI.Samples.SegmentDemo>();
+            sample.CustomPixels = new Vector2Int(320, 480);
+            view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+            yield return OpenNested();
+            var child = ChildView;
+            Assert.That(child.IsRightToLeft, Is.EqualTo(rtl));
+            var page = child.GetPage("left");
+            float openWidth = child.Pager.Viewport.rect.width;
+
+            // 保持鼠标按下，让演示自己的计时器在原生列表纵拖期间收起容器。
+            sample.AutoSizeButton.onClick.Invoke();
+            var point = ChildPoint(child);
+            var end = point + Vector2.up * 85;
+            Step(point, down: true, held: true);
+            Step(end, held: true);
+            Assert.That(child.Phase, Is.EqualTo(SegmentPhase.DraggingVertical));
+            float deadline = Time.realtimeSinceStartup + 4;
+            while (child.Pager.Viewport.rect.width >= openWidth && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            sample.AutoSizeButton.onClick.Invoke();
+            Assert.That(child.Pager.Viewport.rect.width, Is.LessThan(openWidth));
+            yield return null;
+            Assert.That(child.Gesture.HasActivePointer, Is.False);
+            Step(end, up: true);
+            Assert.That(child.CurrentPageId, Is.EqualTo("left"));
+            Assert.That(child.GetPage("left"), Is.SameAs(page));
+
+            child.Select("middle", true);
+            Assert.That(child.IsTransitioning, Is.True);
+            int version = child.Pager.Version;
+            sample.SizeButton.onClick.Invoke();
+            yield return null;
+            float pixels = ((RectTransform)view.transform).rect.width * demo.GetComponent<Canvas>().scaleFactor;
+            Assert.That(pixels, Is.EqualTo(sample.CustomPixels.x).Within(1));
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(child.Pager.Version, Is.EqualTo(version));
+            Assert.That(child.CurrentPageId, Is.EqualTo("middle"));
+            Assert.That(view.CurrentPageId, Is.EqualTo("nested"));
+        }
+
         IEnumerator OpenNested()
         {
             Assert.That(view.Select("nested",false),Is.EqualTo(SegmentSelectionResult.Accepted));
