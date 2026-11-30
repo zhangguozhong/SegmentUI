@@ -257,7 +257,38 @@ namespace SegmentUI
             }
         }
         void OnLayoutChanged()
-        { CancelInteraction(SegmentCancelReason.LayoutChanged); host?.Layout(enabledIds); Render(); }
+        {
+            Schedule(() =>
+            {
+                // 正常尺寸变化不重启动画；指针仍按旧坐标系计算时必须结束本次手势。
+                // 暂时无有效区域时退回已提交页，恢复尺寸后无需重建页面。
+                if (!pager.HasLayout || (gesture != null && gesture.HasActivePointer))
+                    CancelInteraction(SegmentCancelReason.LayoutChanged);
+                host?.Layout(enabledIds);
+                if (bar != null) bar.RefreshLayout();
+                RefreshPhase(); Render();
+            });
+        }
+        bool layoutRefreshRequested;
+        /// <summary>
+        /// 请求在 LateUpdate 重建本容器与已存在的嵌套分页布局，同帧多次请求合并。
+        /// 用于自定义分辨率、父区域或布局参数更新后；不调用 SetPages、不重新绑定页面。
+        /// 无效尺寸或正在进行的手势会取消；有效尺寸下程序切页继续原动画。
+        /// </summary>
+        public void RefreshLayout()
+        {
+            if (disposing) return;
+            foreach (var child in GetComponentsInChildren<SegmentView>(true))
+                child.layoutRefreshRequested = true;
+        }
+        void LateUpdate()
+        {
+            if (!layoutRefreshRequested || !configured || disposing) return;
+            layoutRefreshRequested = false;
+            // 只重建所属容器；外层 CanvasScaler / 安全区仍由宿主拥有。
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)transform);
+            pager.RefreshLayout(true);
+        }
         /// <summary>释放手势、停止横纵惯性并回到已提交页；不销毁缓存页面。</summary>
         public void CancelInteraction(SegmentCancelReason reason)
         {

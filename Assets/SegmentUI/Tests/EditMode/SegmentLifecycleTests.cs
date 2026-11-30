@@ -334,6 +334,30 @@ namespace SegmentUI.Tests
             view.Select("b",false);
             Assert.That(replacement.Created,Is.EqualTo(1)); Assert.That(view.GetPage("b"),Is.Not.SameAs(oldB));
         }
+        [TestCase(false)] [TestCase(true)]
+        public void ValidResizePreservesTransitionAndCachedPageLifecycle(bool rtl)
+        {
+            view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+            view.SetPages(pages, "a"); view.Select("b", true); pager.Tick(.08f);
+            var page = view.GetPage("a"); var target = view.GetPage("b");
+            var events = ProbePage.Events.ToArray(); int created = factory.Created, version = pager.Version;
+            float position = pager.Position;
+            pager.Viewport.sizeDelta = new Vector2(730, 420); pager.RefreshLayout();
+            Assert.That(pager.IsSettling, Is.True);
+            Assert.That(view.TargetPageId, Is.EqualTo("b"));
+            Assert.That(pager.Version, Is.EqualTo(version));
+            Assert.That(pager.Position, Is.EqualTo(position));
+            Assert.That(pager.Content.rect.width, Is.EqualTo(2190).Within(.01f));
+            Assert.That(pager.Content.anchoredPosition.x, Is.EqualTo(-(rtl ? 2-position : position)*730).Within(.01f));
+            CollectionAssert.AreEqual(events, ProbePage.Events);
+            Assert.That(factory.Created, Is.EqualTo(created)); Assert.That(view.GetPage("c"), Is.Null);
+            Assert.That(view.GetPage("a"), Is.SameAs(page)); Assert.That(view.GetPage("b"), Is.SameAs(target));
+            pager.Tick(1); Assert.That(view.CurrentPageId, Is.EqualTo("b"));
+        }
+        [Test] public void ViewExposesExplicitLayoutRefresh()
+        {
+            Assert.That(typeof(SegmentView).GetMethod("RefreshLayout", Type.EmptyTypes), Is.Not.Null);
+        }
         [Test] public void ResizeAndZeroWidthCancelWithoutChangingCommittedPage()
         {
             view.SetPages(pages,"a"); view.Select("c",true);pager.Tick(.08f);

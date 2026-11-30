@@ -382,6 +382,8 @@ namespace SegmentUI
                 finally { if (indicator != null) { indicator.gameObject.SetActive(false); Release(indicator.gameObject); } }
             }
         }
+        /// <summary>使标题尺寸缓存失效并刷新指示器，不重建标题实例。</summary>
+        public void RefreshLayout() { hasLayout = false; lastCentered = null; RefreshVisuals(); }
         void RefreshVisuals() { if (lastIds != null) Render(lastPosition, lastIds, lastCurrent, lastSource); }
         void OnTitleScrolled(Vector2 _) { RefreshVisuals(); }
         void OnRectTransformDimensionsChange() { if (!isActiveAndEnabled || rendering) return; hasLayout = false; lastCentered = null; RefreshVisuals(); }

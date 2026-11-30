@@ -1,6 +1,6 @@
 {
   "name": "com.zhangguozhong.segmentui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "SegmentUI",
   "description": "UGUI segmented paging with nested gesture arbitration and lazy page lifecycle.",
   "unity": "2022.3",

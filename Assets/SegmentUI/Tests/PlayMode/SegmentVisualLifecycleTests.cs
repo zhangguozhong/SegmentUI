@@ -68,6 +68,83 @@ namespace SegmentUI.Tests
             yield return new WaitForSecondsRealtime(.2f);
             Assert.That(item.Label.text, Is.EqualTo(before)); Assert.That(item.Badge.text, Is.EqualTo(badge));
         }
+        [UnityTest] public IEnumerator ContainerResizeCancelsOldPointersInLtrAndRtl()
+        {
+            foreach (bool rtl in new[] { false, true })
+            foreach (bool vertical in new[] { false, true })
+            {
+                view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+                view.Select("native", false);
+                var page = view.GetPage("native");
+                var scroll = page.GetComponentInChildren<ScrollRect>();
+                var adapter = scroll.GetComponent<SegmentScrollRectAdapter>();
+                var p = new PointerEventData(EventSystem.current) { pointerId = 77, button = PointerEventData.InputButton.Left,
+                    position = new Vector2(200,200), pressPosition = new Vector2(200,200) };
+                adapter.OnInitializePotentialDrag(p);
+                p.delta = vertical ? new Vector2(0,100) : new Vector2(rtl ? 100 : -100,0);
+                p.position += p.delta; view.Gesture.Begin(p, adapter); view.Gesture.Drag(p);
+                Assert.That(view.Gesture.HasActivePointer, Is.True);
+                var rect = (RectTransform)view.transform;
+                rect.sizeDelta -= new Vector2(30, 20);
+                // 不主动调用 RefreshLayout，验证容器尺寸变化的自动检测。
+                yield return null; yield return null;
+                Assert.That(view.Gesture.HasActivePointer, Is.False);
+                Assert.That(view.CurrentPageId, Is.EqualTo("native"));
+                Assert.That(view.GetPage("native"), Is.SameAs(page));
+                float position = view.Pager.Position;
+                view.Gesture.Drag(p); view.Gesture.End(p);
+                Assert.That(view.Pager.Position, Is.EqualTo(position));
+                Assert.That(view.Pager.Content.rect.width,
+                    Is.EqualTo(view.Pager.Viewport.rect.width * view.EnabledPageIds.Count).Within(.1f));
+            }
+        }
+        [UnityTest] public IEnumerator ScaleOnlyChangeCancelsPointerWithoutChangingLocalSize()
+        {
+            var rect = (RectTransform)view.transform; Vector2 size = rect.rect.size;
+            var p = new PointerEventData(EventSystem.current) { pointerId = 78, button = PointerEventData.InputButton.Left,
+                position = new Vector2(200,200), pressPosition = new Vector2(200,200) };
+            Assert.That(view.Gesture.Press(p, null), Is.True);
+            p.position += new Vector2(-100,0); view.Gesture.Begin(p, null); view.Gesture.Drag(p);
+            rect.localScale = new Vector3(.9f,.9f,1);
+            yield return null; yield return null;
+            Assert.That(rect.rect.size, Is.EqualTo(size));
+            Assert.That(view.Gesture.HasActivePointer, Is.False);
+            Assert.That(view.CurrentPageId, Is.EqualTo("dispatch"));
+            Assert.That(view.Pager.Position, Is.Zero);
+        }
+        [UnityTest] public IEnumerator ExplicitRefreshCoalescesAndUpdatesNestedSlotsWithoutRecreatingPages()
+        {
+            view.Select("nested", false); yield return null;
+            var page = view.GetPage("nested");
+            var child = page.GetComponentInChildren<SegmentView>();
+            var childPage = child.GetPage(child.CurrentPageId);
+            int dataVersion = child.DataVersion, refreshes = 0;
+            view.Pager.LayoutChanged += () => refreshes++;
+            for (int i = 0; i < 10; i++) view.RefreshLayout();
+            yield return null; yield return null;
+            Assert.That(refreshes, Is.EqualTo(1));
+            Assert.That(view.GetPage("nested"), Is.SameAs(page));
+            Assert.That(child.GetPage(child.CurrentPageId), Is.SameAs(childPage));
+            Assert.That(child.DataVersion, Is.EqualTo(dataVersion));
+            Assert.That(child.Pager.Content.rect.width,
+                Is.EqualTo(child.Pager.Viewport.rect.width * child.EnabledPageIds.Count).Within(.1f));
+            foreach (bool rtl in new[] { false, true })
+            {
+                view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+                float oldWidth = child.Pager.Viewport.rect.width;
+                ((RectTransform)view.transform).sizeDelta -= new Vector2(40,30);
+                view.RefreshLayout(); yield return null; yield return null;
+                Assert.That(child.Pager.Viewport.rect.width, Is.LessThan(oldWidth));
+                Assert.That(child.Pager.Content.rect.width,
+                    Is.EqualTo(child.Pager.Viewport.rect.width * child.EnabledPageIds.Count).Within(.1f));
+                foreach (Transform slot in child.Pager.Content)
+                    Assert.That(((RectTransform)slot).rect.size.x, Is.EqualTo(child.Pager.Viewport.rect.width).Within(.1f));
+                float physical = rtl ? child.Pager.PageCount - 1 - child.Pager.Position : child.Pager.Position;
+                Assert.That(child.Pager.Content.anchoredPosition.x,
+                    Is.EqualTo(-physical * child.Pager.Viewport.rect.width).Within(.1f));
+                Assert.That(child.GetPage(child.CurrentPageId), Is.SameAs(childPage));
+            }
+        }
         bool UpdateItem(string id, SegmentItemData data) => view.UpdateItem(id, data);
         [UnityTest] public IEnumerator UpdateItemDuringDragKeepsOwnerAndContinuesReceivingMovement()
         {

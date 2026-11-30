@@ -15,10 +15,10 @@ https://github.com/zhangguozhong/RTLLayout.git?path=Assets/RTLLayout#v0.1.0
 ```
 
 ```text
-https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.0
+https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.1
 ```
 
-固定版本使用 `#v0.1.0`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
+上述地址分别固定 RTLLayout `v0.1.0` 和 SegmentUI `v0.1.1`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
 
 完整包包含 RTLLayout 桥接、默认 Prefab 和示例工具，需要同时保留 RTLLayout 的 Git 依赖。
 
@@ -186,6 +186,27 @@ PageId 和数据顺序保持不变。RTL 下逻辑第一项位于右侧，向右
 页面内部需要镜像时，在 Page/Item 根添加 `RtlLayoutRoot` 与 `SegmentRtlLayoutBridge`，按 [RTLLayout 使用说明](https://github.com/zhangguozhong/RTLLayout) 收集 LTR 布局。嵌入的 SegmentView 容器可用 `RtlLayoutNode.IgnoreSubtree` 排除外层收集，由其自身及内部 Page/Item 桥接处理方向。
 
 阿拉伯文字形连接、双向文本排版和 TMP 适配需由业务文本组件处理，可通过 `DirectionChanged` 接入。
+
+## 分辨率与容器尺寸变化
+
+折叠屏展开/收起、窗口缩放或自定义面板宽高变化时，SegmentView 按实际 `Pager.Viewport` 尺寸与缩放自动刷新 PageSlot、PageContent、标题栏和指示器。无需重新调用 `SetPages`。
+
+自定义分辨率或修改布局参数后，也可在 Unity 主线程请求刷新：
+
+```csharp
+// 先更新宿主 CanvasScaler、父容器或安全区，再请求刷新。
+segments.RefreshLayout();
+```
+
+请求在 LateUpdate 执行，同帧重复调用会合并；包括已存在的嵌套 SegmentView，隐藏实例在重新启用后处理请求。调用返回时不保证布局已经重建。
+
+- 保留 PageId、已加载页面实例及绑定状态，不重新触发生命周期，不因刷新加载其他页面。
+- 有效尺寸下保留程序切页目标与动画进度，按新宽度计算位置，LTR/RTL 均适用。
+- 尺寸/缩放变化或显式刷新时，正在进行的手势会取消并回到已提交页，旧指针事件不再继续翻页；用户可重新起拖。
+- 宽度或高度临时为零时取消交互与动画；恢复有效尺寸后显示已提交页。
+- 原生 ScrollRect 的内容继续由业务布局组件管理；尺寸变化后可能按其新边界修正滚动位置。
+
+容器尺寸使用 Canvas 的本地 UI 单位，不直接当作屏幕像素。自定义像素分辨率由宿主 CanvasScaler/渲染目标换算；设备安全区、折叠屏铰链避让由宿主确定可用父区域，SegmentView 继承该区域。刷新不会重新烘焙 RTLLayout 的 LTR 基准，也不会重复镜像业务节点。
 
 ## 接入纵向滚动
 

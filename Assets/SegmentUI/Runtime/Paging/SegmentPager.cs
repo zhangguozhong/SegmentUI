@@ -20,6 +20,7 @@ namespace SegmentUI
         public float DragSign => RightToLeft ? 1 : -1;
         float start, target, elapsed;
         Vector2 lastSize;
+        Vector3 lastScale;
         /// <summary>连续页位置改变时触发，可能在两个页面索引之间。</summary>
         public event Action<float> PositionChanged;
         /// <summary>动画完成或立即定位后通知最终索引。</summary>
@@ -39,7 +40,7 @@ namespace SegmentUI
         public void Configure(RectTransform viewport, RectTransform content)
         {
             this.viewport = viewport; this.content = content;
-            lastSize = viewport.rect.size;
+            lastSize = viewport.rect.size; lastScale = viewport.lossyScale;
             ApplyGeometry();
         }
         /// <summary>更新启用页数量并限制当前位置；会停止旧动画。</summary>
@@ -80,14 +81,16 @@ namespace SegmentUI
         }
         /// <summary>停止当前吸附并使旧版本失效，不改变当前连续位置。</summary>
         public void Stop() { version++; IsSettling = false; }
-        /// <summary>视口尺寸真正改变时才重布局，并通知宿主取消不再适用的手势。</summary>
-        public void RefreshLayout()
+        /// <summary>检测实际视口尺寸及缩放；保留逻辑动画进度，宿主负责取消使用旧坐标的手势。</summary>
+        public void RefreshLayout() => RefreshLayout(false);
+        /// <summary>force 为 true 时也刷新尺寸未变的布局参数；保留无参入口以兼容原有调用。</summary>
+        public void RefreshLayout(bool force)
         {
             if (viewport == null) return;
             Vector2 size = viewport.rect.size;
-            if (size == lastSize) return;
-            lastSize = size;
-            Stop(); ApplyGeometry(); LayoutChanged?.Invoke();
+            if (!force && size == lastSize && viewport.lossyScale == lastScale) return;
+            lastSize = size; lastScale = viewport.lossyScale;
+            ApplyGeometry(); LayoutChanged?.Invoke();
         }
         float PhysicalPosition => RightToLeft ? Mathf.Max(0, count - 1) - Position : Position;
         /// <summary>更新物理排列方向并停止旧动画，不改变逻辑索引。</summary>
@@ -155,6 +158,8 @@ namespace SegmentUI
             slot.SetSiblingIndex(index);
         }
         void Update() { RefreshLayout(); Tick(Time.unscaledDeltaTime); }
+        // 父布局组和安全区脚本可能在 Update 后改变尺寸，再检查一次以减少一帧延迟。
+        void LateUpdate() { RefreshLayout(); }
         void OnDisable() => Stop();
     }
 }
