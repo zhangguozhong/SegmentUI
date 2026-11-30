@@ -13,6 +13,7 @@ namespace SegmentUI
         [SerializeField] string initialPageId;
         [SerializeField] SegmentLayoutDirection direction = SegmentLayoutDirection.Inherit;
         readonly List<SegmentPageDescriptor> pages = new List<SegmentPageDescriptor>();
+        readonly HashSet<string> hiddenIds = new HashSet<string>();
         readonly List<string> enabledIds = new List<string>();
         readonly Queue<Action> commands = new Queue<Action>();
         SegmentPageHost host;
@@ -38,7 +39,7 @@ namespace SegmentUI
         public bool IsPresented => presented && ancestorPresented && isActiveAndEnabled;
         /// <summary>页面已展示、拥有焦点且视口有效时才允许开始新输入。</summary>
         public bool CanReceiveInput => IsPresented && focused && pager != null && pager.HasLayout && CurrentPageId != null;
-        /// <summary>SetPages 提交次数；纯视觉 UpdateItem 不递增。</summary>
+        /// <summary>页面结构版本；提交 SetPages 或实际修改可见性时递增。</summary>
         public int DataVersion { get; private set; }
         /// <summary>最近一次创建或选择失败的说明；成功开始新选择时清空。</summary>
         public string LastError { get; private set; }
@@ -115,17 +116,44 @@ namespace SegmentUI
         /// <summary>结构更新先取消交互，再协调实例、槽位与标题；仅最终候选页进入展示周期。</summary>
         void ApplyPages(List<SegmentPageDescriptor> snapshot, string initial)
         {
+            hiddenIds.IntersectWith(snapshot.ConvertAll(page => page.Id));
+            if (initial != null) hiddenIds.Remove(initial);
+            RefreshPageStructure(initial, snapshot);
+        }
+
+        /// <summary>按 ID 隐藏或恢复标题和分页槽位，保留已加载实例及绑定。回调内的请求排队执行。</summary>
+        public bool SetPageVisible(string pageId, bool visible)
+        {
+            if (disposing || pageId == null || !pages.Exists(page => page.Id == pageId)) return false;
+            Schedule(() =>
+            {
+                if (disposing || !pages.Exists(page => page.Id == pageId)) return;
+                bool changed = visible ? hiddenIds.Remove(pageId) : hiddenIds.Add(pageId);
+                if (changed) RefreshPageStructure(null, null);
+            });
+            return true;
+        }
+
+        void RefreshPageStructure(string initial, List<SegmentPageDescriptor> snapshot)
+        {
             CancelInteraction(SegmentCancelReason.DataChanged);
             string previous = CurrentPageId;
             int previousIndex = enabledIds.IndexOf(previous);
             rebuilding = true; DataVersion++; LastError = null;
-            pages.Clear(); pages.AddRange(snapshot); enabledIds.Clear();
-            foreach (var d in pages) if (d.Item.IsEnabled) enabledIds.Add(d.Id);
+            if (snapshot != null)
+            {
+                pages.Clear();
+                pages.AddRange(snapshot);
+            }
+            var visiblePages = pages.FindAll(page => !hiddenIds.Contains(page.Id));
+            enabledIds.Clear();
+            foreach (var page in visiblePages) if (page.Item.IsEnabled) enabledIds.Add(page.Id);
             string candidate = initial ?? (enabledIds.Contains(previous) ? previous : enabledIds.Count == 0 ? null : enabledIds[Mathf.Clamp(previousIndex, 0, enabledIds.Count - 1)]);
             try
             {
-                host.Reconcile(pages); pager.SetPageCount(enabledIds.Count); host.Layout(enabledIds);
-                if (bar != null) bar.Bind(pages);
+                if (snapshot != null) host.Reconcile(pages);
+                pager.SetPageCount(enabledIds.Count); host.Layout(enabledIds);
+                if (bar != null) bar.Bind(visiblePages);
                 if (candidate != null)
                 {
                     try { host.Prepare(candidate, enabledIds.IndexOf(candidate)); }
@@ -179,7 +207,7 @@ namespace SegmentUI
             EnsureConfigured();
             var descriptor = pages.Find(d => d.Id == id);
             if (descriptor == null) return SegmentSelectionResult.Invalid;
-            if (!descriptor.Item.IsEnabled) return SegmentSelectionResult.Unavailable;
+            if (hiddenIds.Contains(id) || !descriptor.Item.IsEnabled) return SegmentSelectionResult.Unavailable;
             if (mutating) { commands.Enqueue(() => RequestSelect(id, animated, source)); return SegmentSelectionResult.Queued; }
             if (IsGestureActive)
             { pendingSelection = id; pendingAnimated = animated; return SegmentSelectionResult.Queued; }

@@ -15,10 +15,10 @@ https://github.com/zhangguozhong/RTLLayout.git?path=Assets/RTLLayout#v0.1.0
 ```
 
 ```text
-https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.2
+https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.3
 ```
 
-上述地址分别固定 RTLLayout `v0.1.0` 和 SegmentUI `v0.1.2`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
+上述地址分别固定 RTLLayout `v0.1.0` 和 SegmentUI `v0.1.3`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
 
 完整包包含 RTLLayout 桥接、默认 Prefab 和示例工具，需要同时保留 RTLLayout 的 Git 依赖。
 
@@ -173,6 +173,19 @@ segments.UpdateItem(page.Id, page.Item);
 | 新增、删除、排序、启用或禁用页面 | `SetPages(pages)` |
 | 修改标题模板、页面来源 | `SetPages(pages)` |
 | 更新业务绑定数据 | 增加对应 `PageRevision` 后调用 `SetPages(pages)` |
+
+## 临时隐藏标题和页面
+
+```csharp
+segments.SetPageVisible("favorites", false);
+segments.SetPageVisible("favorites", true);
+```
+
+隐藏时标题和页面一起退出布局。横滑和点击会跳过隐藏页，代码选择隐藏页返回 `Unavailable`。已加载页面保留实例、绑定和列表位置，未访问的页面保持懒加载。恢复时按原顺序插回。
+
+隐藏当前页会选中原索引处的下一可用页，若在末尾则选前一页。全部隐藏时进入空状态，恢复第一张启用页时自动选中。可见性实际变化会取消当前交互和切页动画，重复设置相同状态可安全调用。未知 ID 返回 false。
+
+再次调用 `SetPages` 时，同 ID 保留可见性；显式指定的初始页会恢复显示。移除 ID 后再添加默认可见。`IsEnabled` 独立控制可选状态。
 
 ## 选择页面与切换方向
 

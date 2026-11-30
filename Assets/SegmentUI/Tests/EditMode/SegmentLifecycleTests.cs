@@ -358,6 +358,26 @@ namespace SegmentUI.Tests
         {
             Assert.That(typeof(SegmentView).GetMethod("RefreshLayout", Type.EmptyTypes), Is.Not.Null);
         }
+        [Test] public void VisibilityHandlesLazyPagesEmptyStateAndInFlightSelection()
+        {
+            view.SetPages(pages, "a");
+            Assert.That(view.SetPageVisible("unknown", false), Is.False);
+            view.SetPageVisible("c", false);
+            Assert.That(view.GetPage("c"), Is.Null);
+            view.Select("b", true);
+            view.SetPageVisible("c", false);
+            Assert.That(pager.IsSettling, Is.True);
+            view.SetPageVisible("b", false);
+            Assert.That(pager.IsSettling, Is.False);
+            Assert.That(view.CurrentPageId, Is.EqualTo("a"));
+            view.SetPageVisible("a", false);
+            Assert.That(view.CurrentPageId, Is.Null);
+            Assert.That(pager.PageCount, Is.Zero);
+            view.SetPages(pages);
+            Assert.That(pager.PageCount, Is.Zero);
+            view.SetPageVisible("b", true);
+            Assert.That(view.CurrentPageId, Is.EqualTo("b"));
+        }
         [Test] public void ResizeAndZeroWidthCancelWithoutChangingCommittedPage()
         {
             view.SetPages(pages,"a"); view.Select("c",true);pager.Tick(.08f);

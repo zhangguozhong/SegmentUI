@@ -553,6 +553,51 @@ namespace SegmentUI.Tests
             Assert.That(view.CurrentPageId, Is.EqualTo("nested"));
         }
 
+        [UnityTest] public IEnumerator HiddenChildSkipsSlotAndRestoresScrollInBothDirections()
+        {
+            yield return OpenNested();
+            var child = ChildView;
+            foreach (bool rtl in new[] { false, true })
+            {
+                view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+                child.Select("middle", false);
+                yield return null;
+                var page = child.GetPage("middle");
+                var scroll = page.GetComponent<ScrollRect>();
+                scroll.verticalNormalizedPosition = .45f;
+                float savedY = scroll.content.anchoredPosition.y;
+                child.SetPageVisible("middle", false);
+                Assert.That(child.CurrentPageId, Is.EqualTo("right"));
+                Assert.That(child.Bar.GetItem("middle"), Is.Null);
+                Assert.That(child.Select("middle"), Is.EqualTo(SegmentSelectionResult.Unavailable));
+                child.Bar.GetItem("left").Button.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(child.CurrentPageId, Is.EqualTo("left"));
+                var point = ChildPoint(child);
+                var end = point + Vector2.right * ChildScreenWidth(child) * (rtl ? .7f : -.7f);
+                Step(point, down:true, held:true); Step(end, held:true); Step(end, up:true);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(child.CurrentPageId, Is.EqualTo("right"));
+                var visibleScroll = child.GetPage("right").GetComponent<ScrollRect>();
+                visibleScroll.verticalNormalizedPosition = 1;
+                Canvas.ForceUpdateCanvases();
+                float beforeDrag = visibleScroll.content.anchoredPosition.y;
+                point = ChildPoint(child);
+                end = point + Vector2.up * 90;
+                Step(point, down:true, held:true); Step(end, held:true);
+                Step(end + Vector2.up * 40, held:true);
+                Assert.That(child.Phase, Is.EqualTo(SegmentPhase.DraggingVertical));
+                Assert.That(Mathf.Abs(visibleScroll.content.anchoredPosition.y - beforeDrag), Is.GreaterThan(1));
+                child.SetPageVisible("middle", true);
+                Assert.That(child.Gesture.HasActivePointer, Is.False);
+                Step(end, up:true);
+                CollectionAssert.AreEqual(new[] { "left", "middle", "right" }, child.EnabledPageIds);
+                child.Select("middle", false);
+                Assert.That(child.GetPage("middle"), Is.SameAs(page));
+                Assert.That(scroll.content.anchoredPosition.y, Is.EqualTo(savedY).Within(.1f));
+            }
+        }
+
         IEnumerator OpenNested()
         {
             Assert.That(view.Select("nested",false),Is.EqualTo(SegmentSelectionResult.Accepted));
