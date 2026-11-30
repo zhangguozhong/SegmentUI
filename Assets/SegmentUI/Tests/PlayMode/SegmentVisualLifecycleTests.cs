@@ -598,6 +598,74 @@ namespace SegmentUI.Tests
             }
         }
 
+        [UnityTest] public IEnumerator FourthPageKeepsSelectionThroughTabChangesInLtr()
+        {
+            yield return ExerciseFourthPageSelection(false);
+        }
+
+        [UnityTest] public IEnumerator FourthPageKeepsSelectionThroughTabChangesInRtl()
+        {
+            yield return ExerciseFourthPageSelection(true);
+        }
+
+        IEnumerator ExerciseFourthPageSelection(bool rtl)
+        {
+            var sample = demo.GetComponent<SegmentUI.Samples.SegmentDemo>();
+            var pages = new System.Collections.Generic.List<SegmentPageDescriptor>();
+            foreach (var id in new[] { "a", "b", "c", "d", "e" })
+                pages.Add(new SegmentPageDescriptor { Id = id, Item = new SegmentItemData { Title = "Page " + id },
+                    Source = PageSource.FromPrefab(id == "d" ? sample.PageNative : sample.PageA) });
+            view.SetDirection(rtl ? SegmentLayoutDirection.RightToLeft : SegmentLayoutDirection.LeftToRight);
+            view.SetPages(pages);
+            view.Select("d", false);
+            var original = view.GetPage("d");
+            int selectionChanges = 0;
+            view.SelectionChanged += change => selectionChanges++;
+            yield return AssertFourthPageVisuals(original, 3);
+
+            pages.Insert(1, new SegmentPageDescriptor { Id = "x", Item = new SegmentItemData { Title = "Extra" },
+                Source = PageSource.FromPrefab(sample.PageB) });
+            view.SetPages(pages);
+            yield return AssertFourthPageVisuals(original, 4);
+            Assert.That(view.SetPageVisible("x", false), Is.True);
+            Assert.That(view.Bar.GetItem("x"), Is.Null);
+            yield return AssertFourthPageVisuals(original, 3);
+            Assert.That(view.SetPageVisible("x", true), Is.True);
+            yield return AssertFourthPageVisuals(original, 4);
+            Assert.That(selectionChanges, Is.Zero);
+        }
+
+        IEnumerator AssertFourthPageVisuals(SegmentPage original, int index)
+        {
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.That(view.EnabledPageIds[index], Is.EqualTo("d"));
+            Assert.That(view.CurrentPageId, Is.EqualTo("d"));
+            Assert.That(view.Pager.Position, Is.EqualTo(index));
+            Assert.That(view.GetPage("d"), Is.SameAs(original));
+            foreach (var id in view.EnabledPageIds)
+            {
+                Assert.That(view.Bar.GetItem(id).IsCommitted, Is.EqualTo(id == "d"), id);
+                var page = view.GetPage(id);
+                if (page == null) continue;
+                var slot = page.transform.parent.GetComponent<CanvasGroup>();
+                Assert.That(slot.alpha, Is.EqualTo(id == "d" ? 1f : 0f), id);
+                Assert.That(slot.blocksRaycasts, Is.EqualTo(id == "d"), id);
+            }
+            var item = view.Bar.GetItem("d");
+            Assert.That(item.Label.text, Is.EqualTo("Page d"));
+            var indicator = view.Bar.ForegroundLayer.GetComponentInChildren<SegmentBuiltInIndicator>();
+            Assert.That(indicator, Is.Not.Null);
+            var line = (RectTransform)indicator.transform;
+            var title = (RectTransform)item.transform;
+            Assert.That(title.InverseTransformPoint(line.TransformPoint(line.rect.center)).x,
+                Is.EqualTo(title.rect.center.x).Within(.5f));
+            var content = (RectTransform)original.transform;
+            var viewport = view.Pager.Viewport;
+            Assert.That(viewport.InverseTransformPoint(content.TransformPoint(content.rect.center)).x,
+                Is.EqualTo(viewport.rect.center.x).Within(.5f));
+        }
+
         IEnumerator OpenNested()
         {
             Assert.That(view.Select("nested",false),Is.EqualTo(SegmentSelectionResult.Accepted));
