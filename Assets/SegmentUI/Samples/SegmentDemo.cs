@@ -6,7 +6,7 @@ namespace SegmentUI.Samples
     /// <summary>示例入口：组织页面、按钮、方向与压力演示，不属于核心业务 API。</summary>
     public sealed class SegmentDemo : MonoBehaviour
     {
-        public const int CurrentSchema = 11;
+        public const int CurrentSchema = 12;
         public int Schema = CurrentSchema;
         public SegmentView View;
         public SegmentDemoPage PageA, PageB, PageNative;
@@ -16,6 +16,13 @@ namespace SegmentUI.Samples
         public SegmentIndicator Underline, Background, Outline;
         public Text Diagnostics;
         public Button Stress, Cancel, Reset, Style, DirectionButton, LiveUpdateButton;
+        public Button SizeButton, AutoSizeButton;
+        [Tooltip("自定义容器尺寸（屏幕像素），运行时可在 Inspector 修改。")]
+        public Vector2Int CustomPixels = new Vector2Int(640, 800);
+        int sizeMode;
+        bool autoSize;
+        float nextResize;
+        Vector2 lastCustomFraction;
         bool initialized, alternate;
         float nextStress, nextLiveUpdate;
         /// <summary>持续更新开关，默认关闭；计时器不依赖分页是否处于拖拽或动画状态。</summary>
@@ -40,6 +47,8 @@ namespace SegmentUI.Samples
             Style.onClick.AddListener(ToggleStyle);
             DirectionButton.onClick.AddListener(ToggleDirection);
             LiveUpdateButton.onClick.AddListener(ToggleLiveUpdates);
+            if (SizeButton) SizeButton.onClick.AddListener(NextSize);
+            if (AutoSizeButton) AutoSizeButton.onClick.AddListener(ToggleAutoSize);
             View.DirectionChanged += ApplyDemoDirection;
             ApplyDemoDirection(View.IsRightToLeft);
             UpdateDiagnostics();
@@ -89,9 +98,49 @@ namespace SegmentUI.Samples
             if (View.GetPage("nested") is SegmentNestedDemoPage nested) nested.UpdateLiveItems();
             nextLiveUpdate = Time.unscaledTime + .1f;
         }
+        // 锚点相对 Middle 居中，控件始终留在独立的 Footer 区。
+        public void NextSize()
+        {
+            sizeMode = (sizeMode + 1) % 3;
+            ApplySize();
+        }
+        void ToggleAutoSize()
+        {
+            autoSize = !autoSize;
+            nextResize = Time.unscaledTime + 1;
+            AutoSizeButton.GetComponentInChildren<Text>().text = autoSize ? "AUTO ON" : "AUTO OFF";
+        }
+        void ApplySize()
+        {
+            var rect = (RectTransform)View.transform;
+            var area = ((RectTransform)rect.parent).rect.size;
+            var fraction = Vector2.one;
+            string label = "OPEN";
+            if (sizeMode == 1) { fraction.x = .55f; label = "FOLDED"; }
+            if (sizeMode == 2)
+            {
+                float scale = GetComponent<Canvas>().scaleFactor;
+                fraction = new Vector2(Mathf.Clamp01(Mathf.Max(1,CustomPixels.x) / Mathf.Max(1,area.x * scale)),
+                    Mathf.Clamp01(Mathf.Max(1,CustomPixels.y) / Mathf.Max(1,area.y * scale)));
+                label = "CUSTOM";
+            }
+            if (sizeMode == 2 && lastCustomFraction == fraction) return;
+            lastCustomFraction = sizeMode == 2 ? fraction : Vector2.zero;
+            rect.anchorMin = (Vector2.one - fraction) * .5f;
+            rect.anchorMax = Vector2.one - rect.anchorMin;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            SizeButton.GetComponentInChildren<Text>().text = label;
+            View.RefreshLayout();
+        }
         void Update()
         {
             if (!initialized) return;
+            if (autoSize && Time.unscaledTime >= nextResize)
+            {
+                NextSize();
+                nextResize = Time.unscaledTime + 1;
+            }
+            else if (sizeMode == 2) ApplySize();
             if (stressRemaining > 0 && Time.unscaledTime >= nextStress)
             {
                 View.Select(View.EnabledPageIds[stressRemaining % View.EnabledPageIds.Count]);

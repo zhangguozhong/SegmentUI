@@ -17,7 +17,7 @@ namespace SegmentUI.Editor
         public const string Folder = "Assets/SegmentUI/Samples/Generated";
         public const string Templates = "Assets/SegmentUI/Prefabs";
         public const string ScenePath = Folder + "/SegmentDemo.unity";
-        public const float HeaderHeight = 208, FooterHeight = 224, Gap = 16, Inset = 24, BarHeight = 112;
+        public const float HeaderHeight = 208, FooterHeight = 352, Gap = 16, Inset = 24, BarHeight = 112;
         static readonly Color CanvasColor = new Color(.035f,.055f,.085f), Panel = new Color(.07f,.105f,.15f), Cyan = new Color(.3f,.86f,.94f);
         /// <summary>创建或更新示例资产，保留稳定路径与引用；仅由编辑器菜单或验证流程调用。</summary>
         [MenuItem("Tools/Segment UI/Generate Demo")]
@@ -70,6 +70,11 @@ namespace SegmentUI.Editor
             var row = Rect("Controls",footer); Top(row,112,112); var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>(); layout.spacing = Gap; layout.childControlWidth = layout.childControlHeight = layout.childForceExpandWidth = layout.childForceExpandHeight = true;
             var demo = canvas.AddComponent<SegmentDemo>(); demo.View = instance.GetComponent<SegmentView>(); demo.PageA = pageA; demo.PageB = pageB; demo.PageNative = pageNative; demo.PageNested = pageNested; demo.BadgeItem = badge; demo.ItemIcon = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"); demo.Underline = line; demo.Background = background; demo.Outline = outline; demo.Diagnostics = diagnostics;
             demo.Stress = Button(row,"Stress","STRESS"); demo.Cancel = Button(row,"Cancel","CANCEL"); demo.Reset = Button(row,"Reset","RESET LIST"); demo.Style = Button(row,"Style","STYLE: LINE"); demo.DirectionButton = Button(row,"Direction","DIR: LTR"); demo.LiveUpdateButton = Button(row,"Live","LIVE: OFF");
+            var sizes = Rect("ResizeControls",footer); Top(sizes,112,FooterHeight-112);
+            var sizeLayout = sizes.gameObject.AddComponent<HorizontalLayoutGroup>();
+            sizeLayout.spacing = Gap;
+            demo.SizeButton = Button(sizes,"Size","OPEN");
+            demo.AutoSizeButton = Button(sizes,"AutoSize","AUTO OFF");
             var events = new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule)); events.transform.SetParent(canvas.transform,false);
             AddRtlAdapter(canvas).SourceView = demo.View;
             var demoPrefab = Save(canvas,Folder + "/SegmentDemo.prefab");

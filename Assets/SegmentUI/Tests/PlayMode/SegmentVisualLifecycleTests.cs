@@ -145,6 +145,28 @@ namespace SegmentUI.Tests
                 Assert.That(child.GetPage(child.CurrentPageId), Is.SameAs(childPage));
             }
         }
+        [UnityTest] public IEnumerator DemoSizeControlsResizeNestedRtlAndRestoreOpenArea()
+        {
+            var sample = demo.GetComponent<SegmentUI.Samples.SegmentDemo>();
+            sample.ToggleDirection();
+            view.Select("nested", false);
+            var nested = view.GetPage("nested");
+            var rect = (RectTransform)view.transform;
+            float width = rect.rect.width;
+            sample.SizeButton.onClick.Invoke();
+            yield return null;
+            Assert.That(rect.rect.width, Is.EqualTo(width * .55f).Within(.1f));
+            sample.CustomPixels = new Vector2Int(320,480);
+            sample.SizeButton.onClick.Invoke();
+            yield return null;
+            Assert.That(rect.rect.width * demo.GetComponent<Canvas>().scaleFactor, Is.EqualTo(320).Within(1));
+            sample.AutoSizeButton.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(1.1f);
+            sample.AutoSizeButton.onClick.Invoke();
+            Assert.That(rect.rect.width, Is.EqualTo(width).Within(.1f));
+            Assert.That(view.GetPage("nested"), Is.SameAs(nested));
+            Assert.That(view.IsRightToLeft, Is.True);
+        }
         bool UpdateItem(string id, SegmentItemData data) => view.UpdateItem(id, data);
         [UnityTest] public IEnumerator UpdateItemDuringDragKeepsOwnerAndContinuesReceivingMovement()
         {

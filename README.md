@@ -15,10 +15,10 @@ https://github.com/zhangguozhong/RTLLayout.git?path=Assets/RTLLayout#v0.1.0
 ```
 
 ```text
-https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.1
+https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.2
 ```
 
-上述地址分别固定 RTLLayout `v0.1.0` 和 SegmentUI `v0.1.1`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
+上述地址分别固定 RTLLayout `v0.1.0` 和 SegmentUI `v0.1.2`；跟随主分支时改为 `#main`，之后通过 Package Manager 更新。不要同时保留 Assets 中的同一组件源码，以免程序集重复。
 
 完整包包含 RTLLayout 桥接、默认 Prefab 和示例工具，需要同时保留 RTLLayout 的 Git 依赖。
 
@@ -36,6 +36,8 @@ https://github.com/zhangguozhong/SegmentUI.git?path=Assets/SegmentUI#v0.1.1
 - **Native** 页使用原生 ScrollRect；首行按钮显示点击次数。
 - **Nested** 页包含子分页，子页内部同样使用原生 ScrollRect。横拖优先切子页，到达边缘后，下一次向外拖动交给父分页。
 - **DIR** 切换 LTR/RTL，**STYLE** 切换指示器，**STRESS** 连续切页，**CANCEL** 取消过渡，**RESET LIST** 重置列表位置。
+- 点击 **OPEN → FOLDED → CUSTOM** 循环展开、收起和自定义像素尺寸。CUSTOM 默认 640×800，可在 Play 模式修改 SegmentDemo 的 Custom Pixels，尺寸受中区边界限制。
+- 点击 **AUTO ON/OFF** 每秒切换尺寸。进入 Nested 并开启 DIR 后持续拖动，尺寸变化应取消旧手势；开启 STRESS 可观察切页动画按新宽度继续。
 - 需要重新生成示例时，选择 **Tools → Segment UI → Generate Demo**。
 
 ### 在拖拽和动画期间测试 UpdateItem
